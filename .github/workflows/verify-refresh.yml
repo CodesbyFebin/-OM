@@ -1,0 +1,40 @@
+name: Verify portfolio manifest refresh
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/verify-refresh.yml
+      - .github/workflows/research-engine.yml
+      - scripts/refresh-portfolio-manifest.sh
+      - portfolio-manifest.json
+  push:
+    branches-ignore: [main]
+    paths:
+      - .github/workflows/verify-refresh.yml
+      - .github/workflows/research-engine.yml
+      - scripts/refresh-portfolio-manifest.sh
+      - portfolio-manifest.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify actual manifest transform
+        shell: bash
+        run: |
+          cp portfolio-manifest.json "$RUNNER_TEMP/before.json"
+          bash scripts/refresh-portfolio-manifest.sh portfolio-manifest.json
+          jq -e '
+            (.updated_at | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")) and
+            (.quality_metrics.last_audit | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+          ' portfolio-manifest.json
+          jq -S 'del(.updated_at, .quality_metrics.last_audit)' "$RUNNER_TEMP/before.json" > "$RUNNER_TEMP/before.stripped.json"
+          jq -S 'del(.updated_at, .quality_metrics.last_audit)' portfolio-manifest.json > "$RUNNER_TEMP/after.stripped.json"
+          diff -u "$RUNNER_TEMP/before.stripped.json" "$RUNNER_TEMP/after.stripped.json"

@@ -6,23 +6,26 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   refresh:
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref_name == github.event.repository.default_branch
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Update manifest
-        run: |
-          jq '.updated_at = now | strftime("%Y-%m-%dT%H:%M:%SZ")' \
-            portfolio-manifest.json > tmp.json && mv tmp.json portfolio-manifest.json
-          jq '.quality_metrics.last_audit = now | strftime("%Y-%m-%d")' \
-            portfolio-manifest.json > tmp.json && mv tmp.json portfolio-manifest.json
+        run: bash scripts/refresh-portfolio-manifest.sh portfolio-manifest.json
       - name: Commit changes
         run: |
           git config user.name "Research Engine"
           git config user.email "research@github.com"
           git add portfolio-manifest.json
-          git commit -m "chore: weekly refresh" || true
-          git push || true
+          if git diff --cached --quiet; then
+            echo "No manifest changes"
+          else
+            git commit -m "chore: weekly refresh"
+            git push
+          fi

@@ -15,9 +15,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Update manifest
         run: |
-          jq '.updated_at = now | strftime("%Y-%m-%dT%H:%M:%SZ")' \
+          jq '.updated_at = (now | strftime("%Y-%m-%dT%H:%M:%SZ"))' \
             portfolio-manifest.json > tmp.json && mv tmp.json portfolio-manifest.json
-          jq '.quality_metrics.last_audit = now | strftime("%Y-%m-%d")' \
+          jq '.quality_metrics.last_audit = (now | strftime("%Y-%m-%d"))' \
             portfolio-manifest.json > tmp.json && mv tmp.json portfolio-manifest.json
       - name: Commit changes
         run: |
